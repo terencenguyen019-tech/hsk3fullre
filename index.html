@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HSK 3 - Mobile Learning App</title>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <style>
+        :root { --primary: #4F46E5; --primary-light: #818CF8; --bg-color: #F3F4F6; --card-bg: #FFFFFF; --text-main: #1F2937; --text-muted: #6B7280; --accent: #10B981; --danger: #EF4444; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; position: relative; }
+
+        /* Mobile Overlay Background */
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 99; opacity: 0; transition: opacity 0.3s; }
+        .sidebar-overlay.show { display: block; opacity: 1; }
+
+        /* Sidebar Responsive */
+        .sidebar { width: 300px; background-color: var(--card-bg); border-right: 1px solid #E5E7EB; display: flex; flex-direction: column; z-index: 100; transition: transform 0.3s ease; }
+        .sidebar-header { padding: 20px; background-color: var(--primary); color: white; text-align: center; font-size: 1.2rem; font-weight: bold; position: relative; }
+        
+        /* Nút Đóng Sidebar (Chỉ hiện trên Mobile) */
+        .close-sidebar-btn { display: none; position: absolute; right: 15px; top: 15px; background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
+
+        .global-quiz-btn { margin: 15px; padding: 15px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; text-align: center; border-radius: 10px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 6px rgba(79, 70, 229, 0.3); transition: 0.2s; }
+        .lesson-list { flex: 1; overflow-y: auto; padding: 0 10px 10px 10px; }
+        .lesson-item { padding: 12px 15px; margin-bottom: 5px; border-radius: 8px; cursor: pointer; transition: all 0.2s; font-weight: 500; font-size: 0.95rem; }
+        .lesson-item.active { background-color: var(--primary); color: white; }
+
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; width: 100%; }
+        
+        /* Topbar Responsive */
+        .topbar { padding: 15px 20px; background-color: var(--card-bg); border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 15px; }
+        
+        /* Nút Mở Sidebar (Chỉ hiện trên Mobile) */
+        .menu-btn { display: none; background: none; border: none; font-size: 1.5rem; color: var(--text-main); cursor: pointer; }
+        
+        #current-title { font-size: 1.2rem; font-weight: bold; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+
+        /* Tabs Responsive */
+        .tabs { display: flex; background-color: var(--card-bg); border-bottom: 1px solid #E5E7EB; overflow-x: auto; white-space: nowrap; }
+        .tab { padding: 12px 15px; cursor: pointer; font-weight: 600; color: var(--text-muted); border-bottom: 3px solid transparent; flex: 1; text-align: center; }
+        .tab.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
+
+        .content-area { flex: 1; padding: 20px; overflow-y: auto; background-color: #F9FAFB; }
+        .section { display: none; animation: fadeIn 0.3s; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Nút Phát Âm */
+        .audio-btn { background: none; border: none; cursor: pointer; font-size: 1.4rem; margin-left: 8px; vertical-align: middle; padding: 5px; }
+        .fc-audio { font-size: 2rem; margin-top: 15px; }
+
+        /* Vocab Grid */
+        .vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+        .vocab-item { background: var(--card-bg); padding: 12px; border-radius: 10px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .v-hanzi { font-size: 1.5rem; font-weight: bold; color: var(--text-main); display: flex; align-items: center; justify-content: center; }
+        .v-pinyin { color: var(--primary); font-weight: 500; margin: 5px 0; font-size: 0.9rem; }
+        
+        /* Flashcard Responsive */
+        .flashcard-container { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 60vh; }
+        .flip-card { background-color: transparent; width: 100%; max-width: 320px; height: 350px; perspective: 1000px; cursor: pointer; }
+        .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); padding: 15px; }
+        .flip-card-front { background-color: var(--card-bg); }
+        .flip-card-back { background-color: var(--primary); color: white; transform: rotateY(180deg); }
+        .fc-hanzi { font-size: 4rem; font-weight: bold; color: var(--primary); }
+        .fc-pinyin { font-size: 1.8rem; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; }
+        .fc-meaning { font-size: 1.2rem; margin-top: 10px; }
+        .fc-controls { margin-top: 20px; display: flex; gap: 15px; align-items: center; justify-content: center; width: 100%; }
+        
+        .btn { padding: 10px 15px; border: none; border-radius: 8px; background: var(--primary); color: white; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
+        .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+
+        /* Writing Responsive */
+        .writing-container { display: flex; flex-direction: column; gap: 20px; align-items: center; }
+        .word-selector { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; }
+        .write-btn { padding: 8px 12px; font-size: 1.2rem; background: var(--card-bg); border: 1px solid #E5E7EB; border-radius: 8px; cursor: pointer; }
+        .write-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .canvas-area { width: 100%; max-width: 300px; display: flex; flex-direction: column; align-items: center; background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        #character-target { border: 2px dashed #ccc; width: 200px; height: 200px; margin-bottom: 15px; display: flex; justify-content: center; align-items: center; background: #fafafa; }
+
+        /* Global Quiz Responsive */
+        .quiz-wrapper { width: 100%; max-width: 600px; margin: 0 auto; background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .quiz-header h2 { font-size: 1.5rem; }
+        .quiz-header p { font-size: 0.9rem; }
+        .mode-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 15px; }
+        .mode-btn { padding: 15px; font-size: 1rem; border: 2px solid #E5E7EB; border-radius: 10px; display: flex; flex-direction: row; justify-content: space-between; align-items: center; }
+        .mode-btn span { font-size: 0.8rem; text-align: right; }
+        
+        .quiz-q-box { padding: 15px; margin-bottom: 20px; }
+        .quiz-main-text { font-size: 2.5rem; }
+        .quiz-sub-text { font-size: 1.2rem; min-height: 25px; }
+        
+        .opt-btn { padding: 15px; font-size: 1rem; }
+        
+        .quiz-footer { flex-direction: column; gap: 10px; }
+        .quiz-footer .btn { width: 100%; }
+
+        /* MEDIA QUERIES CHO ĐIỆN THOẠI (Mobile) */
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -300px; top: 0; bottom: 0; height: 100%; }
+            .sidebar.open { transform: translateX(300px); }
+            .menu-btn { display: block; }
+            .close-sidebar-btn { display: block; }
+            .tabs { padding: 0; }
+            .tab { padding: 10px 5px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            📚 HSK 3 - Master
+            <button class="close-sidebar-btn" onclick="toggleSidebar()">×</button>
+        </div>
+        <div class="global-quiz-btn" onclick="openGlobalQuiz()">🎯 Trắc nghiệm Tổng hợp</div>
+        <div class="lesson-list" id="lesson-list"></div>
+    </div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+            <div id="current-title">Bài học</div>
+        </div>
+        
+        <div class="tabs" id="lesson-tabs">
+            <div class="tab active" onclick="switchTab('vocab')">📝 Từ vựng</div>
+            <div class="tab" onclick="switchTab('flashcards'); initFlashcard();">🎴 Flashcard</div>
+            <div class="tab" onclick="switchTab('writing'); initWriting();">✍️ Tập viết</div>
+        </div>
+
+        <div class="content-area">
+            <div id="lesson-view">
+                <div id="vocab" class="section active"><div class="vocab-grid" id="vocab-container"></div></div>
+
+                <div id="flashcards" class="section">
+                    <div class="flashcard-container">
+                        <div class="flip-card" id="fc-card" onclick="flipCard()">
+                            <div class="flip-card-inner">
+                                <div class="flip-card-front">
+                                    <div class="fc-hanzi" id="fc-front"></div>
+                                    <button class="audio-btn fc-audio" onclick="playFlashcardAudio(event)">🔊</button>
+                                </div>
+                                <div class="flip-card-back">
+                                    <div class="fc-pinyin">
+                                        <span id="fc-pinyin-txt"></span>
+                                        <button class="audio-btn" style="filter: brightness(0) invert(1);" onclick="playFlashcardAudio(event)">🔊</button>
+                                    </div>
+                                    <div class="fc-meaning" id="fc-meaning"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="fc-controls">
+                            <button class="btn" onclick="prevCard()">⬅️ Trước</button>
+                            <span id="fc-counter" style="font-size: 1.1rem; font-weight: bold;"></span>
+                            <button class="btn" onclick="nextCard()">Sau ➡️</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="writing" class="section">
+                    <div class="writing-container">
+                        <div class="word-selector" id="write-selector"></div>
+                        <div class="canvas-area">
+                            <h3 style="margin-bottom: 10px; color: var(--primary); font-size: 1.1rem;">Thứ tự nét viết</h3>
+                            <div id="character-target"></div>
+                            <button class="btn" onclick="animateStroke()" style="width: 100%;">▶️ Viết lại</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="global-quiz-view" style="display: none;">
+                <div class="quiz-wrapper">
+                    <div id="quiz-setup">
+                        <div class="quiz-header">
+                            <h2 style="color: var(--primary);">Kiểm tra Toàn khóa</h2>
+                            <p style="color: var(--text-muted); margin-top: 5px;">Trộn ngẫu nhiên từ 20 bài HSK 3</p>
+                            <div class="mistake-badge" style="display:inline-block; margin-top: 10px;">Từ cần ôn: <span id="mistake-count">0</span></div>
+                        </div>
+                        <div class="mode-grid">
+                            <button class="mode-btn" onclick="startQuiz('normal')">
+                                <strong>Bình thường</strong><span>Hán ➔ Việt</span>
+                            </button>
+                            <button class="mode-btn" onclick="startQuiz('easy')">
+                                <strong>Dễ hơn</strong><span>Hán+Pin ➔ Việt</span>
+                            </button>
+                            <button class="mode-btn" onclick="startQuiz('hard')">
+                                <strong>Khó hơn</strong><span>Việt ➔ Hán</span>
+                            </button>
+                            <button class="mode-btn" onclick="startQuiz('mistake')" style="border-color: var(--danger); color: var(--danger);">
+                                <strong>Ôn từ vừa sai</strong><span>Xoáy điểm yếu</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="quiz-play" style="display: none;">
+                        <div class="quiz-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; font-size: 0.9rem;">
+                            <span id="quiz-progress" style="font-weight: bold; color: var(--text-muted);">Câu: 1/10</span>
+                            <span id="quiz-score-txt" style="font-weight: bold; color: var(--primary);">Điểm: 0</span>
+                        </div>
+                        <div class="quiz-q-box">
+                            <div class="quiz-main-text" id="q-main"></div>
+                            <div class="quiz-sub-text" id="q-sub"></div>
+                        </div>
+                        <div class="options-grid" id="q-options"></div>
+                        <div class="quiz-footer">
+                            <button class="btn btn-outline" onclick="openGlobalQuiz()">Cài đặt lại</button>
+                            <button class="btn" id="q-next-btn" style="display: none;" onclick="nextQuestion()">Câu tiếp theo ➡️</button>
+                        </div>
+                    </div>
+
+                    <div id="quiz-result" style="display: none; text-align: center;">
+                        <h2 style="font-size: 2rem; margin-bottom: 10px;">Hoàn thành! 🎉</h2>
+                        <p style="font-size: 1.1rem; margin-bottom: 20px;">Bạn đạt <strong style="color: var(--primary); font-size: 1.3rem;" id="res-score">0</strong> / 10 điểm.</p>
+                        <div style="display: flex; flex-direction: column; gap: 10px;">
+                            <button class="btn" onclick="startQuiz(currentQuizMode)">Làm thêm 10 câu</button>
+                            <button class="btn btn-outline" onclick="openGlobalQuiz()">Đổi chế độ</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- MOBILE MENU LOGIC ---
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+
+        // HỆ THỐNG PHÁT ÂM (TEXT-TO-SPEECH)
+        function playAudio(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("Trình duyệt không hỗ trợ phát âm thanh.");
+            }
+        }
+
+        function playFlashcardAudio(event) {
+            event.stopPropagation();
+            const currentWord = currentLesson.vocab[currentCardIndex].w;
+            playAudio(currentWord);
+        }
+
+        // DỮ LIỆU TỪ VỰNG 20 BÀI
+        const lessonsData = [
+            { id: 1, title: "Bài 1", vocab: [ {w:"周末",p:"zhōumò",m:"Cuối tuần"}, {w:"打算",p:"dǎsuàn",m:"Dự định"}, {w:"啊",p:"a",m:"Trợ từ (À, ừ, nhé)"}, {w:"跟",p:"gēn",m:"Cùng, với"}, {w:"一直",p:"yìzhí",m:"Luôn luôn, liên tục"}, {w:"游戏",p:"yóuxì",m:"Trò chơi"}, {w:"作业",p:"zuòyè",m:"Bài tập về nhà"}, {w:"着急",p:"zháojí",m:"Lo lắng, sốt ruột"}, {w:"复习",p:"fùxí",m:"Ôn tập"}, {w:"南",p:"nán",m:"Phía Nam"}, {w:"北方",p:"běifāng",m:"Phương Bắc"}, {w:"面包",p:"miànbāo",m:"Bánh mì"}, {w:"带",p:"dài",m:"Mang theo"}, {w:"地图",p:"dìtú",m:"Bản đồ"}, {w:"搬",p:"bān",m:"Chuyển, dời đi"} ] },
+            { id: 2, title: "Bài 2", vocab: [ {w:"腿",p:"tuǐ",m:"Chân"}, {w:"疼",p:"téng",m:"Đau"}, {w:"脚",p:"jiǎo",m:"Bàn chân"}, {w:"树",p:"shù",m:"Cây"}, {w:"容易",p:"róngyì",m:"Dễ dàng"}, {w:"难",p:"nán",m:"Khó"}, {w:"太太",p:"tàitai",m:"Vợ, bà nhà"}, {w:"秘书",p:"mìshū",m:"Thư ký"}, {w:"经理",p:"jīnglǐ",m:"Giám đốc"}, {w:"办公室",p:"bàngōngshì",m:"Văn phòng"}, {w:"辆",p:"liàng",m:"Lượng từ (xe cộ)"}, {w:"楼",p:"lóu",m:"Tòa nhà, tầng"}, {w:"拿",p:"ná",m:"Cầm, lấy"}, {w:"把",p:"bǎ",m:"Lượng từ (ô, ghế)"}, {w:"伞",p:"sǎn",m:"Cái ô"}, {w:"胖",p:"pàng",m:"Béo"}, {w:"其实",p:"qíshí",m:"Thực ra"}, {w:"瘦",p:"shòu",m:"Gầy"} ] },
+            { id: 3, title: "Bài 3", vocab: [ {w:"还是",p:"háishì",m:"Hay là"}, {w:"爬山",p:"páshān",m:"Leo núi"}, {w:"小心",p:"xiǎoxīn",m:"Cẩn thận"}, {w:"条",p:"tiáo",m:"Lượng từ (quần, sông)"}, {w:"裤子",p:"kùzi",m:"Quần"}, {w:"记得",p:"jìde",m:"Nhớ"}, {w:"衬衫",p:"chènshān",m:"Áo sơ mi"}, {w:"元",p:"yuán",m:"Đồng (tiền)"}, {w:"新鲜",p:"xīnxiān",m:"Tươi mới"}, {w:"甜",p:"tián",m:"Ngọt"}, {w:"只",p:"zhǐ",m:"Chỉ"}, {w:"放",p:"fàng",m:"Đặt, để"}, {w:"饮料",p:"yǐnliào",m:"Đồ uống"}, {w:"或者",p:"huòzhě",m:"Hoặc là"}, {w:"舒服",p:"shūfu",m:"Thoải mái"}, {w:"花",p:"huā",m:"Hoa"}, {w:"绿",p:"lǜ",m:"Màu xanh lục"} ] },
+            { id: 4, title: "Bài 4", vocab: [ {w:"比赛",p:"bǐsài",m:"Cuộc thi"}, {w:"照片",p:"zhàopiàn",m:"Bức ảnh"}, {w:"年级",p:"niánjí",m:"Lớp, khối lớp"}, {w:"又",p:"yòu",m:"Lại, vừa...vừa..."}, {w:"聪明",p:"cōngming",m:"Thông minh"}, {w:"热情",p:"rèqíng",m:"Nhiệt tình"}, {w:"努力",p:"nǔlì",m:"Nỗ lực, chăm chỉ"}, {w:"总是",p:"zǒngshì",m:"Luôn luôn"}, {w:"回答",p:"huídá",m:"Trả lời"}, {w:"站",p:"zhàn",m:"Đứng"}, {w:"饿",p:"è",m:"Đói"}, {w:"超市",p:"chāo shì",m:"Siêu thị"}, {w:"蛋糕",p:"dàngāo",m:"Bánh ngọt"}, {w:"年轻",p:"niánqīng",m:"Trẻ tuổi"}, {w:"认真",p:"rènzhēn",m:"Chăm chỉ, nghiêm túc"}, {w:"客人",p:"kèrén",m:"Khách"} ] },
+            { id: 5, title: "Bài 5", vocab: [ {w:"发烧",p:"fāshāo",m:"Sốt"}, {w:"为",p:"wèi",m:"Vì, cho"}, {w:"照顾",p:"zhàogù",m:"Chăm sóc"}, {w:"用",p:"yòng",m:"Dùng, cần"}, {w:"感冒",p:"gǎnmào",m:"Cảm cúm"}, {w:"季节",p:"jìjié",m:"Mùa"}, {w:"当然",p:"dāngrán",m:"Đương nhiên"}, {w:"春天",p:"chūntiān",m:"Mùa xuân"}, {w:"草",p:"cǎo",m:"Cỏ"}, {w:"夏天",p:"xiàtiān",m:"Mùa hè"}, {w:"裙子",p:"qúnzi",m:"Váy"}, {w:"最近",p:"zuìjìn",m:"Gần đây"}, {w:"越",p:"yuè",m:"Càng"} ] },
+            { id: 6, title: "Bài 6", vocab: [ {w:"眼镜",p:"yǎnjìng",m:"Kính mắt"}, {w:"突然",p:"tūrán",m:"Đột nhiên"}, {w:"离开",p:"líkāi",m:"Rời khỏi"}, {w:"清楚",p:"qīngchu",m:"Rõ ràng"}, {w:"刚才",p:"gāngcái",m:"Vừa nãy"}, {w:"帮忙",p:"bāngmáng",m:"Giúp đỡ"}, {w:"特别",p:"tèbié",m:"Đặc biệt"}, {w:"讲",p:"jiǎng",m:"Giảng, nói"}, {w:"明白",p:"míngbai",m:"Hiểu rõ"}, {w:"锻炼",p:"duànliàn",m:"Rèn luyện"}, {w:"音乐",p:"yīnyuè",m:"Âm nhạc"}, {w:"公园",p:"gōngyuán",m:"Công viên"}, {w:"聊天",p:"liáotiān",m:"Nói chuyện"}, {w:"睡着",p:"shuìzháo",m:"Ngủ thiếp đi"}, {w:"更",p:"gèng",m:"Càng, hơn"} ] },
+            { id: 7, title: "Bài 7", vocab: [ {w:"同事",p:"tóngshì",m:"Đồng nghiệp"}, {w:"以前",p:"yǐqián",m:"Trước đây"}, {w:"银行",p:"yínháng",m:"Ngân hàng"}, {w:"久",p:"jiǔ",m:"Lâu"}, {w:"感兴趣",p:"gǎn xìngqù",m:"Có hứng thú"}, {w:"结婚",p:"jiéhūn",m:"Kết hôn"}, {w:"欢迎",p:"huānyíng",m:"Chào mừng"}, {w:"迟到",p:"chídào",m:"Đến muộn"}, {w:"半",p:"bàn",m:"Rưỡi, một nửa"}, {w:"接",p:"jiē",m:"Đón, nhận"}, {w:"刻",p:"kè",m:"Khắc (15 phút)"}, {w:"差",p:"chà",m:"Kém, thiếu"} ] },
+            { id: 8, title: "Bài 8", vocab: [ {w:"又",p:"yòu",m:"Lại"}, {w:"满意",p:"mǎnyì",m:"Hài lòng"}, {w:"电梯",p:"diàntī",m:"Thang máy"}, {w:"害怕",p:"hàipà",m:"Sợ hãi"}, {w:"熊猫",p:"xióngmāo",m:"Gấu trúc"}, {w:"见面",p:"jiànmiàn",m:"Gặp mặt"}, {w:"安静",p:"ānjìng",m:"Yên tĩnh"}, {w:"可乐",p:"kělè",m:"Cola"}, {w:"一会儿",p:"yíhuìr",m:"Một lát"}, {w:"马上",p:"mǎshàng",m:"Ngay lập tức"}, {w:"洗手间",p:"xǐshǒujiān",m:"Nhà vệ sinh"}, {w:"老",p:"lǎo",m:"Cũ, già"}, {w:"几乎",p:"jīhū",m:"Hầu như"}, {w:"变化",p:"biànhuà",m:"Thay đổi"}, {w:"健康",p:"jiànkāng",m:"Khỏe mạnh"}, {w:"重要",p:"zhòngyào",m:"Quan trọng"} ] },
+            { id: 9, title: "Bài 9", vocab: [ {w:"班",p:"bān",m:"Lớp học"}, {w:"一样",p:"yíyàng",m:"Giống nhau"}, {w:"最后",p:"zuìhòu",m:"Cuối cùng"}, {w:"放心",p:"fàngxīn",m:"Yên tâm"}, {w:"一定",p:"yídìng",m:"Nhất định"}, {w:"担心",p:"dānxīn",m:"Lo lắng"}, {w:"比较",p:"bǐjiào",m:"Khá là, so sánh"}, {w:"了解",p:"liǎojiě",m:"Hiểu rõ"}, {w:"先",p:"xiān",m:"Trước"}, {w:"中间",p:"zhōngjiān",m:"Ở giữa"}, {w:"参加",p:"cānjiā",m:"Tham gia"}, {w:"影响",p:"yǐngxiǎng",m:"Ảnh hưởng"} ] },
+            { id: 10, title: "Bài 10", vocab: [ {w:"历史",p:"lìshǐ",m:"Lịch sử"}, {w:"体育",p:"tǐyù",m:"Thể dục"}, {w:"数学",p:"shùxué",m:"Toán học"}, {w:"方便",p:"fāngbiàn",m:"Thuận tiện"}, {w:"自行车",p:"zìxíngchē",m:"Xe đạp"}, {w:"骑",p:"qí",m:"Cưỡi, đạp (xe)"}, {w:"旧",p:"jiù",m:"Cũ"}, {w:"换",p:"huàn",m:"Đổi"}, {w:"地方",p:"dìfāng",m:"Địa phương, nơi"}, {w:"中介",p:"zhōngjiè",m:"Môi giới"}, {w:"主要",p:"zhǔyào",m:"Chủ yếu"}, {w:"环境",p:"huánjìng",m:"Môi trường"}, {w:"附近",p:"fùjìn",m:"Gần đây (khoảng cách)"} ] },
+            { id: 11, title: "Bài 11", vocab: [ {w:"太阳",p:"tàiyáng",m:"Mặt trời"}, {w:"西",p:"xī",m:"Phía Tây"}, {w:"生气",p:"shēngqì",m:"Tức giận"}, {w:"行李箱",p:"xínglǐxiāng",m:"Vali"}, {w:"自己",p:"zìjǐ",m:"Tự mình"}, {w:"包",p:"bāo",m:"Cái túi"}, {w:"发现",p:"fāxiàn",m:"Phát hiện"}, {w:"护照",p:"hùzhào",m:"Hộ chiếu"}, {w:"起飞",p:"qǐfēi",m:"Cất cánh"}, {w:"司机",p:"sījī",m:"Tài xế"}, {w:"教",p:"jiāo",m:"Dạy"}, {w:"画",p:"huà",m:"Vẽ"}, {w:"需要",p:"xūyào",m:"Cần"} ] },
+            { id: 12, title: "Bài 12", vocab: [ {w:"终于",p:"zhōngyú",m:"Cuối cùng"}, {w:"爷爷",p:"yéye",m:"Ông nội"}, {w:"礼物",p:"lǐwù",m:"Quà tặng"}, {w:"奶奶",p:"nǎinai",m:"Bà nội"}, {w:"遇到",p:"yùdào",m:"Gặp phải"}, {w:"一边",p:"yìbiān",m:"Vừa...vừa..."}, {w:"过去",p:"guòqù",m:"Quá khứ"}, {w:"一般",p:"yìbān",m:"Bình thường"}, {w:"愿意",p:"yuànyì",m:"Sẵn lòng"}, {w:"起来",p:"qǐlái",m:"Đứng lên, thức dậy"}, {w:"应该",p:"yīnggāi",m:"Nên"}, {w:"生活",p:"shēnghuó",m:"Cuộc sống"}, {w:"校长",p:"xiàozhǎng",m:"Hiệu trưởng"}, {w:"坏",p:"huài",m:"Hỏng, xấu"}, {w:"经常",p:"jīngcháng",m:"Thường xuyên"} ] },
+            { id: 13, title: "Bài 13", vocab: [ {w:"打扫",p:"dǎsǎo",m:"Quét dọn"}, {w:"干净",p:"gānjìng",m:"Sạch sẽ"}, {w:"然后",p:"ránhòu",m:"Sau đó"}, {w:"冰箱",p:"bīngxiāng",m:"Tủ lạnh"}, {w:"洗澡",p:"xǐzǎo",m:"Tắm"}, {w:"节目",p:"jiémù",m:"Chương trình"}, {w:"月亮",p:"yuèliang",m:"Mặt trăng"}, {w:"像",p:"xiàng",m:"Giống"}, {w:"盘子",p:"pánzi",m:"Cái đĩa"}, {w:"刮风",p:"guāfēng",m:"Gió thổi"}, {w:"叔叔",p:"shūshu",m:"Chú"}, {w:"阿姨",p:"āyí",m:"Dì, cô"}, {w:"故事",p:"gùshi",m:"Câu chuyện"}, {w:"声音",p:"shēngyīn",m:"Âm thanh"}, {w:"菜单",p:"càidān",m:"Thực đơn"}, {w:"简单",p:"jiǎndān",m:"Đơn giản"}, {w:"香蕉",p:"xiāngjiāo",m:"Quả chuối"} ] },
+            { id: 14, title: "Bài 14", vocab: [ {w:"留学",p:"liúxué",m:"Du học"}, {w:"水平",p:"shuǐpíng",m:"Trình độ"}, {w:"提高",p:"tígāo",m:"Nâng cao"}, {w:"练习",p:"liànxí",m:"Luyện tập"}, {w:"完成",p:"wánchéng",m:"Hoàn thành"}, {w:"句子",p:"jùzi",m:"Câu"}, {w:"其他",p:"qítā",m:"Khác"}, {w:"发短信",p:"fā duǎnxìn",m:"Nhắn tin"}, {w:"要求",p:"yāoqiú",m:"Yêu cầu"}, {w:"注意",p:"zhùyì",m:"Chú ý"}, {w:"上网",p:"shàngwǎng",m:"Lên mạng"}, {w:"除了",p:"chúle",m:"Ngoài ra"}, {w:"新闻",p:"xīnwén",m:"Tin tức"}, {w:"极",p:"jí",m:"Cực kỳ"} ] },
+            { id: 15, title: "Bài 15", vocab: [ {w:"节日",p:"jiérì",m:"Lễ hội"}, {w:"举行",p:"jǔxíng",m:"Tổ chức"}, {w:"世界",p:"shìjiè",m:"Thế giới"}, {w:"街道",p:"jiēdào",m:"Đường phố"}, {w:"各",p:"gè",m:"Các, mỗi"}, {w:"文化",p:"wénhuà",m:"Văn hóa"}, {w:"了解",p:"liǎojiě",m:"Hiểu rõ"}, {w:"参加",p:"cānjiā",m:"Tham gia"}, {w:"影响",p:"yǐngxiǎng",m:"Ảnh hưởng"}, {w:"城市",p:"chéngshì",m:"Thành phố"}, {w:"认为",p:"rènwéi",m:"Cho rằng"}, {w:"可爱",p:"kě'ài",m:"Đáng yêu"} ] },
+            { id: 16, title: "Bài 16", vocab: [ {w:"皮鞋",p:"píxié",m:"Giày da"}, {w:"帽子",p:"màozi",m:"Mũ"}, {w:"长",p:"zhǎng",m:"Lớn lên, mọc"}, {w:"可爱",p:"kě'ài",m:"Đáng yêu"}, {w:"米",p:"mǐ",m:"Mét"}, {w:"公斤",p:"gōngjīn",m:"Kilogram"}, {w:"鼻子",p:"bízi",m:"Mũi"}, {w:"头发",p:"tóufa",m:"Tóc"}, {w:"检查",p:"jiǎnchá",m:"Kiểm tra"}, {w:"刷牙",p:"shuāyá",m:"Đánh răng"}, {w:"关系",p:"guānxì",m:"Quan hệ"}, {w:"别人",p:"biérén",m:"Người khác"}, {w:"词语",p:"cíyǔ",m:"Từ ngữ"} ] },
+            { id: 17, title: "Bài 17", vocab: [ {w:"请假",p:"qǐngjià",m:"Xin nghỉ phép"}, {w:"一共",p:"yígòng",m:"Tổng cộng"}, {w:"邻居",p:"línjū",m:"Hàng xóm"}, {w:"后来",p:"hòulái",m:"Sau đó"}, {w:"爱好",p:"àihào",m:"Sở thích"}, {w:"办法",p:"bànfǎ",m:"Biện pháp, cách"}, {w:"饱",p:"bǎo",m:"No"}, {w:"为了",p:"wèile",m:"Để, vì"}, {w:"决定",p:"juédìng",m:"Quyết định"}, {w:"选择",p:"xuǎnzé",m:"Lựa chọn"}, {w:"冬天",p:"dōngtiān",m:"Mùa đông"}, {w:"必须",p:"bìxū",m:"Bắt buộc, phải"}, {w:"根据",p:"gēnjù",m:"Căn cứ vào"}, {w:"情况",p:"qíngkuàng",m:"Tình huống"} ] },
+            { id: 18, title: "Bài 18", vocab: [ {w:"动物",p:"dòngwù",m:"Động vật"}, {w:"关于",p:"guānyú",m:"Về (cái gì đó)"}, {w:"机会",p:"jīhuì",m:"Cơ hội"}, {w:"国家",p:"guójiā",m:"Quốc gia"}, {w:"种",p:"zhǒng",m:"Loại"}, {w:"特点",p:"tèdiǎn",m:"Đặc điểm"}, {w:"同意",p:"tóngyì",m:"Đồng ý"}, {w:"奇怪",p:"qíguài",m:"Kỳ lạ"}, {w:"向",p:"xiàng",m:"Hướng về"}, {w:"秋天",p:"qiūtiān",m:"Mùa thu"}, {w:"明白",p:"míngbai",m:"Hiểu"}, {w:"习惯",p:"xíguàn",m:"Thói quen"}, {w:"鸟",p:"niǎo",m:"Con chim"} ] },
+            { id: 19, title: "Bài 19", vocab: [ {w:"耳朵",p:"ěrduo",m:"Tai"}, {w:"脸",p:"liǎn",m:"Mặt"}, {w:"短",p:"duǎn",m:"Ngắn"}, {w:"马",p:"mǎ",m:"Ngựa"}, {w:"张",p:"zhāng",m:"Lượng từ (tờ, cái)"}, {w:"位",p:"wèi",m:"Vị (chỉ người)"}, {w:"蓝",p:"lán",m:"Màu xanh lam"}, {w:"秋天",p:"qiūtiān",m:"Mùa thu"}, {w:"过",p:"guò",m:"Qua, đón (lễ)"}, {w:"角",p:"jiǎo",m:"Hào (tiền)"}, {w:"分",p:"fēn",m:"Xu (tiền), phút"}, {w:"黄",p:"huáng",m:"Màu vàng"}, {w:"旧",p:"jiù",m:"Cũ"} ] },
+            { id: 20, title: "Bài 20", vocab: [ {w:"照相机",p:"zhàoxiàngjī",m:"Máy ảnh"}, {w:"被",p:"bèi",m:"Bị, được"}, {w:"难过",p:"nánguò",m:"Buồn bã"}, {w:"东",p:"dōng",m:"Phía Đông"}, {w:"信用卡",p:"xìnyòngkǎ",m:"Thẻ tín dụng"}, {w:"关心",p:"guānxīn",m:"Quan tâm"}, {w:"只有",p:"zhǐyǒu",m:"Chỉ có"}, {w:"成绩",p:"chéngjì",m:"Thành tích"}, {w:"碗",p:"wǎn",m:"Cái bát"}, {w:"分",p:"fēn",m:"Chia ra, phân"}, {w:"解决",p:"jiějué",m:"Giải quyết"}, {w:"真正",p:"zhēnzhèng",m:"Chân chính, thực sự"}, {w:"多",p:"duō",m:"Nhiều"} ] }
+        ];
+
+        // --- Core Setup ---
+        const ALL_VOCAB = lessonsData.flatMap(l => l.vocab);
+        let MISTAKES_POOL = new Set();
+        let currentLesson = lessonsData[0];
+
+        function initSidebar() {
+            const listObj = document.getElementById('lesson-list');
+            listObj.innerHTML = '';
+            lessonsData.forEach((lesson, index) => {
+                const div = document.createElement('div');
+                div.className = `lesson-item ${index === 0 ? 'active' : ''}`;
+                div.textContent = lesson.title;
+                div.onclick = () => {
+                    document.querySelectorAll('.lesson-item').forEach(el => el.classList.remove('active'));
+                    div.classList.add('active');
+                    openLessonView(lesson);
+                    // Đóng sidebar tự động trên mobile
+                    if(window.innerWidth <= 768) toggleSidebar();
+                };
+                listObj.appendChild(div);
+            });
+        }
+
+        function openLessonView(lesson) {
+            currentLesson = lesson;
+            document.getElementById('global-quiz-view').style.display = 'none';
+            document.getElementById('lesson-tabs').style.display = 'flex';
+            document.getElementById('lesson-view').style.display = 'block';
+            document.getElementById('current-title').textContent = lesson.title;
+            
+            document.getElementById('vocab-container').innerHTML = lesson.vocab.map(v => `
+                <div class="vocab-item">
+                    <div class="v-hanzi">
+                        ${v.w} <button class="audio-btn" onclick="playAudio('${v.w}')">🔊</button>
+                    </div>
+                    <div class="v-pinyin">${v.p}</div>
+                    <div style="color: #666; font-size: 0.95rem;">${v.m}</div>
+                </div>
+            `).join('');
+
+            const activeTab = document.querySelector('.tab.active').getAttribute('onclick');
+            if(activeTab.includes('initFlashcard')) initFlashcard();
+            if(activeTab.includes('initWriting')) initWriting();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- Flashcard & Writing ---
+        let currentCardIndex = 0;
+        function initFlashcard() {
+            currentCardIndex = 0; updateCardUI();
+        }
+        function updateCardUI() {
+            const word = currentLesson.vocab[currentCardIndex];
+            document.getElementById('fc-card').classList.remove('flipped');
+            setTimeout(() => {
+                document.getElementById('fc-front').textContent = word.w;
+                document.getElementById('fc-pinyin-txt').textContent = word.p;
+                document.getElementById('fc-meaning').textContent = word.m;
+            }, 150);
+            document.getElementById('fc-counter').textContent = `${currentCardIndex + 1}/${currentLesson.vocab.length}`;
+        }
+        function flipCard() { document.getElementById('fc-card').classList.toggle('flipped'); }
+        function nextCard() { if(currentCardIndex < currentLesson.vocab.length - 1) { currentCardIndex++; updateCardUI(); } }
+        function prevCard() { if(currentCardIndex > 0) { currentCardIndex--; updateCardUI(); } }
+
+        let writer;
+        function initWriting() {
+            const selector = document.getElementById('write-selector');
+            selector.innerHTML = '';
+            let characters = [];
+            currentLesson.vocab.forEach(v => { for(let char of v.w) { if(!characters.includes(char)) characters.push(char); } });
+            characters.forEach((char, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `write-btn ${idx === 0 ? 'active' : ''}`;
+                btn.textContent = char;
+                btn.onclick = () => {
+                    document.querySelectorAll('.write-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active'); drawCharacter(char);
+                };
+                selector.appendChild(btn);
+            });
+            // Tự động chỉnh size cho mobile
+            let canvasSize = window.innerWidth <= 768 ? 200 : 250;
+            if(characters.length > 0) drawCharacter(characters[0], canvasSize);
+        }
+        function drawCharacter(char, size = 200) {
+            document.getElementById('character-target').innerHTML = '';
+            document.getElementById('character-target').style.width = size + 'px';
+            document.getElementById('character-target').style.height = size + 'px';
+            writer = HanziWriter.create('character-target', char, { width: size, height: size, padding: 5, strokeAnimationSpeed: 1, delayBetweenStrokes: 50, showCharacter: false, showOutline: true });
+            writer.animateCharacter();
+        }
+        function animateStroke() { if(writer) writer.animateCharacter(); }
+
+        // --- Global Quiz ---
+        let currentQuizMode = 'normal';
+        let quizScore = 0;
+        let questionCount = 0;
+        const BATCH_SIZE = 10;
+        let currentAnswer = null;
+
+        function openGlobalQuiz() {
+            document.querySelectorAll('.lesson-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('lesson-view').style.display = 'none';
+            document.getElementById('lesson-tabs').style.display = 'none';
+            document.getElementById('global-quiz-view').style.display = 'block';
+            document.getElementById('current-title').textContent = "Trắc nghiệm Tổng hợp";
+            
+            document.getElementById('quiz-setup').style.display = 'block';
+            document.getElementById('quiz-play').style.display = 'none';
+            document.getElementById('quiz-result').style.display = 'none';
+            document.getElementById('mistake-count').textContent = MISTAKES_POOL.size;
+
+            if(window.innerWidth <= 768) toggleSidebar();
+        }
+
+        function startQuiz(mode) {
+            if(mode === 'mistake' && MISTAKES_POOL.size < 4) {
+                alert("Bạn cần tích lũy ít nhất 4 từ sai để dùng chế độ này!");
+                return;
+            }
+            currentQuizMode = mode;
+            quizScore = 0;
+            questionCount = 0;
+            
+            document.getElementById('quiz-setup').style.display = 'none';
+            document.getElementById('quiz-result').style.display = 'none';
+            document.getElementById('quiz-play').style.display = 'block';
+            
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (questionCount >= BATCH_SIZE) {
+                endQuiz();
+                return;
+            }
+
+            questionCount++;
+            document.getElementById('quiz-progress').textContent = `Câu: ${questionCount}/${BATCH_SIZE}`;
+            document.getElementById('quiz-score-txt').textContent = `Điểm: ${quizScore}`;
+            document.getElementById('q-next-btn').style.display = 'none';
+
+            let pool = currentQuizMode === 'mistake' ? Array.from(MISTAKES_POOL) : ALL_VOCAB;
+            let shuffled = [...pool].sort(() => 0.5 - Math.random());
+            let choices = shuffled.slice(0, 4);
+            currentAnswer = choices[Math.floor(Math.random() * 4)];
+
+            const qMain = document.getElementById('q-main');
+            const qSub = document.getElementById('q-sub');
+            const optDiv = document.getElementById('q-options');
+            optDiv.innerHTML = '';
+
+            if(currentQuizMode === 'normal') {
+                qMain.innerHTML = `${currentAnswer.w} <button class="audio-btn" onclick="playAudio('${currentAnswer.w}')">🔊</button>`;
+                qSub.textContent = ''; 
+                renderOptions(choices, 'm'); 
+            } 
+            else if (currentQuizMode === 'easy' || currentQuizMode === 'mistake') {
+                qMain.innerHTML = `${currentAnswer.w} <button class="audio-btn" onclick="playAudio('${currentAnswer.w}')">🔊</button>`;
+                qSub.textContent = currentAnswer.p; 
+                renderOptions(choices, 'm'); 
+            }
+            else if (currentQuizMode === 'hard') {
+                qMain.innerHTML = currentAnswer.m; 
+                qSub.textContent = '';
+                renderOptions(choices, 'w'); 
+            }
+        }
+
+        function renderOptions(choices, keyToDisplay) {
+            const optDiv = document.getElementById('q-options');
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.textContent = choice[keyToDisplay];
+                btn.onclick = () => handleGlobalAnswer(btn, choice.w === currentAnswer.w, choice);
+                optDiv.appendChild(btn);
+            });
+        }
+
+        function handleGlobalAnswer(btn, isCorrect, chosenWord) {
+            const buttons = document.querySelectorAll('.opt-btn');
+            buttons.forEach(b => b.disabled = true);
+
+            if(isCorrect) {
+                btn.classList.add('correct');
+                quizScore += 1;
+                if(currentQuizMode === 'mistake') MISTAKES_POOL.delete(currentAnswer);
+            } else {
+                btn.classList.add('wrong');
+                MISTAKES_POOL.add(currentAnswer); 
+                buttons.forEach(b => {
+                    let targetText = (currentQuizMode === 'hard') ? currentAnswer.w : currentAnswer.m;
+                    if(b.textContent === targetText) b.classList.add('correct');
+                });
+            }
+            
+            document.getElementById('quiz-score-txt').textContent = `Điểm: ${quizScore}`;
+            document.getElementById('q-next-btn').style.display = 'block';
+
+            if(currentQuizMode === 'hard') playAudio(currentAnswer.w);
+        }
+
+        function endQuiz() {
+            document.getElementById('quiz-play').style.display = 'none';
+            document.getElementById('quiz-result').style.display = 'block';
+            document.getElementById('res-score').textContent = quizScore;
+            document.getElementById('mistake-count').textContent = MISTAKES_POOL.size;
+        }
+
+        // Khởi động
+        initSidebar();
+        openLessonView(lessonsData[0]);
+
+        // Fix resize canvas khi xoay màn hình điện thoại
+        window.addEventListener('resize', () => {
+            if(document.getElementById('writing').classList.contains('active')) {
+                const activeBtn = document.querySelector('.write-btn.active');
+                if(activeBtn) drawCharacter(activeBtn.textContent, window.innerWidth <= 768 ? 200 : 250);
+            }
+        });
+
+    </script>
+</body>
+</html>
